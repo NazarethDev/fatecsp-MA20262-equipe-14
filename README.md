@@ -1,4 +1,4 @@
-# Etapa 4 — Banco de Dados & SQL (`doubledate.db`)
+# Banco de Dados & SQL (`doubledate.db`)
 
 ## 1. Objetivo da Etapa
 Persistir os dados tratados da **Etapa 2** (`DoubleDateECommerce_PowerQuery.xlsx`) em um banco de dados relacional **SQLite** (`doubledate.db`), garantindo integridade referencial e regras de domínio via DDL, respondendo às perguntas de negócio por meio de consultas analíticas SQL (`C1` a `C5`) e disponibilizando uma camada em estrela (*views*) pronta para consumo no Power BI.
