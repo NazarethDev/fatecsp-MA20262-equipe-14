@@ -1,0 +1,98 @@
+DEFINE
+    MEASURE '_Medidas'[Faturamento Bruto] = SUM ( fato_vendas[valor_bruto] )
+    MEASURE '_Medidas'[Faturamento] = SUM ( fato_vendas[receita_liquida] )
+    MEASURE '_Medidas'[Desconto Total] = SUM ( fato_vendas[valor_desconto] )
+    MEASURE '_Medidas'[% Desconto] = DIVIDE ( [Desconto Total], [Faturamento Bruto] )
+    MEASURE '_Medidas'[Qtd Pedidos] = DISTINCTCOUNT ( fato_vendas[id_venda] )
+    MEASURE '_Medidas'[Ticket Médio] = DIVIDE ( [Faturamento], [Qtd Pedidos] )
+    MEASURE '_Medidas'[Qtd Itens] = SUM ( fato_vendas[quantidade] )
+    MEASURE '_Medidas'[Itens por Pedido] = DIVIDE ( [Qtd Itens], [Qtd Pedidos] )
+    MEASURE '_Medidas'[Clientes] = DISTINCTCOUNT ( fato_vendas[id_cliente] )
+    MEASURE '_Medidas'[Avaliação Média] = AVERAGE ( fato_vendas[avaliacao] )
+    MEASURE '_Medidas'[Frete Total] = SUM ( fato_vendas[frete] )
+    MEASURE '_Medidas'[Lucro após Frete] = SUM ( fato_vendas[lucro] )
+    MEASURE '_Medidas'[Margem após Frete %] = DIVIDE ( [Lucro após Frete], [Faturamento] )
+    MEASURE '_Medidas'[Pedidos Devolvidos] = CALCULATE ( [Qtd Pedidos], fato_vendas[devolvido] = 1 )
+    MEASURE '_Medidas'[% Devolução] = DIVIDE ( [Pedidos Devolvidos], [Qtd Pedidos] )
+    MEASURE '_Medidas'[Faturamento Devolvido] = CALCULATE ( [Faturamento], fato_vendas[devolvido] = 1 )
+    MEASURE '_Medidas'[Fat. Mês Anterior] = CALCULATE ( [Faturamento], DATEADD ( dim_tempo[data], -1, MONTH ) )
+    MEASURE '_Medidas'[Cresc. MoM %] = VAR Atual = [Faturamento]
+    VAR Anterior = [Fat. Mês Anterior]
+    RETURN IF ( NOT ISBLANK ( Atual ), DIVIDE ( Atual - Anterior, Anterior ) )
+    MEASURE '_Medidas'[Fat. Ano Anterior] = CALCULATE ( [Faturamento], DATEADD ( dim_tempo[data], -1, YEAR ) )
+    MEASURE '_Medidas'[Cresc. YoY %] = VAR Atual = [Faturamento]
+    VAR Anterior = [Fat. Ano Anterior]
+    RETURN IF ( NOT ISBLANK ( Atual ), DIVIDE ( Atual - Anterior, Anterior ) )
+    MEASURE '_Medidas'[Fat. Acumulado Ano] = TOTALYTD ( [Faturamento], dim_tempo[data] )
+    MEASURE '_Medidas'[Dias com Venda] = DISTINCTCOUNT ( fato_vendas[data_venda] )
+    MEASURE '_Medidas'[Faturamento por Dia] = DIVIDE ( [Faturamento], [Dias com Venda] )
+    MEASURE '_Medidas'[Faturamento Dobrado] = CALCULATE ( [Faturamento], fato_vendas[eh_data_dobrada] = "Sim" )
+    MEASURE '_Medidas'[% Fat. em Dobradas] = DIVIDE ( [Faturamento Dobrado], [Faturamento] )
+    MEASURE '_Medidas'[Fat. por Dia Dobrada] = CALCULATE ( [Faturamento por Dia], fato_vendas[eh_data_dobrada] = "Sim" )
+    MEASURE '_Medidas'[Fat. por Dia Normal] = CALCULATE ( [Faturamento por Dia], fato_vendas[eh_data_dobrada] = "Não" )
+    MEASURE '_Medidas'[Variação Dobrada vs Normal %] = VAR Dob = [Fat. por Dia Dobrada]
+    VAR Nor = [Fat. por Dia Normal]
+    RETURN IF ( NOT ISBLANK ( Dob ) && NOT ISBLANK ( Nor ), DIVIDE ( Dob - Nor, Nor ) )
+    MEASURE '_Medidas'[Participação %] = DIVIDE ( [Faturamento], CALCULATE ( [Faturamento], ALLSELECTED ( dim_produto[categoria] ) ) )
+    MEASURE '_Medidas'[Ranking Categoria] = IF ( ISINSCOPE ( dim_produto[categoria] ),
+         RANKX ( ALLSELECTED ( dim_produto[categoria] ), [Faturamento], , DESC, DENSE ) )
+    MEASURE '_Medidas'[Ranking Produto] = IF ( ISINSCOPE ( dim_produto[cod_produto] ),
+         RANKX ( ALLSELECTED ( dim_produto[cod_produto] ), [Faturamento], , DESC, DENSE ) )
+    MEASURE '_Medidas'[Título Executiva] = "Como está a operação? -- " & SELECTEDVALUE ( dim_pais[nome_pais], "todos os países" )
+    MEASURE '_Medidas'[Período Selecionado] = VAR Ini = CALCULATE ( MIN ( fato_vendas[data_venda] ) )
+    VAR Fim = CALCULATE ( MAX ( fato_vendas[data_venda] ) )
+    RETURN IF ( ISBLANK ( Ini ), "Sem vendas no período",
+        "Vendas de " & FORMAT ( Ini, "dd/MM/yyyy" ) & " a " & FORMAT ( Fim, "dd/MM/yyyy" ) )
+    MEASURE '_Medidas'[Conf Linhas fato_vendas] = COUNTROWS ( fato_vendas )
+    MEASURE '_Medidas'[Conf Vendas sem Produto] = COUNTROWS ( FILTER ( fato_vendas, ISBLANK ( RELATED ( dim_produto[categoria] ) ) ) ) + 0
+    MEASURE '_Medidas'[Conf Vendas sem País] = COUNTROWS ( FILTER ( fato_vendas, ISBLANK ( RELATED ( dim_pais[nome_pais] ) ) ) ) + 0
+    MEASURE '_Medidas'[Conf Vendas sem Data] = COUNTROWS ( FILTER ( fato_vendas, ISBLANK ( RELATED ( dim_tempo[mes] ) ) ) ) + 0
+    MEASURE '_Medidas'[Conf PK Duplicada] = ( COUNTROWS ( dim_produto ) - DISTINCTCOUNT ( dim_produto[cod_produto] ) )
+    + ( COUNTROWS ( dim_pais )    - DISTINCTCOUNT ( dim_pais[cod_pais] ) )
+    + ( COUNTROWS ( dim_tempo )   - DISTINCTCOUNT ( dim_tempo[data] ) )
+    MEASURE '_Medidas'[Conf Dif Faturamento] = ROUND ( SUM ( fato_vendas[valor_bruto] ) - SUM ( fato_vendas[valor_desconto] ) - [Faturamento], 2 )
+    MEASURE '_Medidas'[Conf Dif Lucro] = ROUND ( SUM ( fato_vendas[lucro] ) - ( [Faturamento] - SUM ( fato_vendas[frete] ) ), 2 )
+
+EVALUATE
+    SUMMARIZECOLUMNS(
+        "Faturamento Bruto", [Faturamento Bruto],
+        "Faturamento", [Faturamento],
+        "Desconto Total", [Desconto Total],
+        "% Desconto", [% Desconto],
+        "Qtd Pedidos", [Qtd Pedidos],
+        "Ticket Médio", [Ticket Médio],
+        "Qtd Itens", [Qtd Itens],
+        "Itens por Pedido", [Itens por Pedido],
+        "Clientes", [Clientes],
+        "Avaliação Média", [Avaliação Média],
+        "Frete Total", [Frete Total],
+        "Lucro após Frete", [Lucro após Frete],
+        "Margem após Frete %", [Margem após Frete %],
+        "Pedidos Devolvidos", [Pedidos Devolvidos],
+        "% Devolução", [% Devolução],
+        "Faturamento Devolvido", [Faturamento Devolvido],
+        "Fat. Mês Anterior", [Fat. Mês Anterior],
+        "Cresc. MoM %", [Cresc. MoM %],
+        "Fat. Ano Anterior", [Fat. Ano Anterior],
+        "Cresc. YoY %", [Cresc. YoY %],
+        "Fat. Acumulado Ano", [Fat. Acumulado Ano],
+        "Dias com Venda", [Dias com Venda],
+        "Faturamento por Dia", [Faturamento por Dia],
+        "Faturamento Dobrado", [Faturamento Dobrado],
+        "% Fat. em Dobradas", [% Fat. em Dobradas],
+        "Fat. por Dia Dobrada", [Fat. por Dia Dobrada],
+        "Fat. por Dia Normal", [Fat. por Dia Normal],
+        "Variação Dobrada vs Normal %", [Variação Dobrada vs Normal %],
+        "Participação %", [Participação %],
+        "Ranking Categoria", [Ranking Categoria],
+        "Ranking Produto", [Ranking Produto],
+        "Título Executiva", [Título Executiva],
+        "Período Selecionado", [Período Selecionado],
+        "Conf Linhas fato_vendas", [Conf Linhas fato_vendas],
+        "Conf Vendas sem Produto", [Conf Vendas sem Produto],
+        "Conf Vendas sem País", [Conf Vendas sem País],
+        "Conf Vendas sem Data", [Conf Vendas sem Data],
+        "Conf PK Duplicada", [Conf PK Duplicada],
+        "Conf Dif Faturamento", [Conf Dif Faturamento],
+        "Conf Dif Lucro", [Conf Dif Lucro]
+    )
